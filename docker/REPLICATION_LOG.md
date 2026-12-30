@@ -136,7 +136,8 @@ The image was built from a fresh clone of this branch in 3 minutes, and the four
 **Demo.** The first run of the demo, with one timing per method, ended with FAIL: at 40 placements Schur-MI (PC) took 10.094 s and
 Standard-MI (PC) 10.086 s, while other programs were running. Two more runs of the same version ended with PASS (Standard / Schur (PC) at 40
 placements 3.64 and 3.46). After that we changed the demo to three interleaved timings per method, as `criterion.txt` describes
-(mean over repetitions); the conditions are the same, and each one is now printed. This version ended with PASS (ratios 3.10, 3.27 and 3.03).
+(mean over repetitions); the conditions are the same, and each one is now printed. This version ended with PASS twice (ratios 3.10, 3.27 and 3.03, then 3.25, 2.80 and 2.70
+with `--memory=6g`, 8 minutes).
 A timing condition can still fail on a busy machine.
 
 **Speed on the four maps**, one timing, load 5 to 7 (up to 20 for a short time during Nantucket). Ratio Standard / Schur (PC):
