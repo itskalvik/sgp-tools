@@ -1,0 +1,27 @@
+Pass criterion for itskalvik/sgp-tools (Schur-MI, IROS 2026). Written 2026-12-29, before the first run. Not to be changed.
+
+Reading of the paper
+- Figs. 4/5: lazy greedy, RBF kernel, 500 candidates, 5..100 placements, four formulations
+  (Standard-MI = SLogMI, Schur-MI = SchurMI; PC = cache). Read off Fig. 4, Standard-MI / Schur-MI (PC)
+  is about 2.0-2.7 at every size on the four maps; Schur-MI without PC is slower than Standard-MI.
+- The 12.7x of the abstract belongs to Fig. 8: attentive (neural) kernel, 300 candidates, largest at 5 placements.
+  That kernel must be trained, which is out of scope. Only the time with UNTRAINED weights may be measured;
+  that is information, not a pass condition.
+- The paper's maps are not distributed. Public NOAA NCEI crops of the same four regions are stand-ins.
+
+Conditions (all maps that are run)
+C1 Equality of values: for 50 random placement sets (sizes 5..100) per map, the four formulations agree with each
+   other and with our own numpy float64 formula: relative difference <= 1e-6.
+C2 Equality of results: with lazy greedy the four formulations select the same locations in the same order in
+   >= 95 % of the (map, size) cells, and the MI score of the solutions differs by <= 1e-4 relative in all cells.
+C3 Speed, lazy greedy, optimize() time as the authors measure it (mean over repetitions, methods interleaved):
+   a) Schur-MI (PC) is the fastest of the four in >= 95 % of the cells;
+   b) Standard-MI / Schur-MI (PC): median over cells >= 1.7 and maximum >= 2.0;
+   c) order Schur-MI (PC) < Standard-MI (PC) < Standard-MI < Schur-MI holds in >= 80 % of the cells.
+C4 SMSE, Fig. 2: averaged over sizes 20,40,60,80,100, MI (lazy greedy) has a lower SMSE than B- and D-optimality
+   (greedy) on every map; at 100 placements it is not higher than A-optimality on at least 3 of 4 maps.
+C5 Lazy greedy and plain greedy give SMSE equal within 1 % on one map at 20 and 60 placements.
+
+success: C1-C5 met. partial: C1 met and C3a or C3b met, but another condition fails or a planned part is not run.
+failed: C1 not met, or neither C3a nor C3b.
+Repetitions may be lowered from the paper's 10 for time (greedy is deterministic); the number is stated in the log.
