@@ -8,7 +8,7 @@ paper: "Schur-MI: Fast Mutual Information for Robotic Information Gathering"
 languages: Python
 ros: none
 upstream_docker: none
-replication_files: Dockerfile, docker/run_schur.py, docker/fetch_data.sh, docker/constraints.txt, docker/criterion.txt
+replication_files: Dockerfile, docker/run_schur.py, docker/check_objectives.py, docker/fetch_data.sh, docker/constraints.txt, docker/criterion.txt
 base_image: python:3.11-slim-bookworm
 gpu_required: "no"
 data: "synthetic (demo); downloaded: four NOAA NCEI elevation crops, 1 MB each, as stand-ins for the paper's undistributed maps"
@@ -127,3 +127,70 @@ C5: `naive --sizes 20 60`. Attentive timing: `attentive --sizes 5 50 100` (47 mi
 ## Reviewer note (2026-12-29)
 
 Recomputed from the raw files with our own code. MI values match to 2e-13; a separately written greedy search picks the same 20 locations as Schur-MI on all four maps; speed ratios, 80/80, 80/80 and 79/80 confirmed. The SMSE means are those recorded by the upstream code; our own check took observations from the nearest training points (about 1.5 pixels off), so it confirms only that MI has a lower RMSE than B- and D-optimality at all five sizes on every map.
+
+## Test of this branch (2026-12-30)
+
+A second computer (Intel i7-11700KF, shared, 2 cores for the container), same commit, which is still the head of `main`.
+The image was built from a fresh clone of this branch in 3 minutes, and the four stand-in maps were downloaded again.
+
+**Demo.** The first run of the demo, with one timing per method, ended with FAIL: at 40 placements Schur-MI (PC) took 10.094 s and
+Standard-MI (PC) 10.086 s, while other programs were running. Two more runs of the same version ended with PASS (Standard / Schur (PC) at 40
+placements 3.64 and 3.46). After that we changed the demo to three interleaved timings per method, as `criterion.txt` describes
+(mean over repetitions); the conditions are the same, and each one is now printed. This version ended with PASS (ratios 3.10, 3.27 and 3.03).
+A timing condition can still fail on a busy machine.
+
+**Speed on the four maps**, one timing, load 5 to 7 (up to 20 for a short time during Nantucket). Ratio Standard / Schur (PC):
+
+| Map | 5 | 50 | 100 |
+|---|---|---|---|
+| Mississippi | 3.21 | 3.09 | 3.05 |
+| Nantucket | 2.72 | 2.96 | 3.03 |
+| Virgin Islands | 3.41 | 2.96 | 3.21 |
+| Wrangell | 2.42 | 2.76 | 3.33 |
+
+Same selection and the order Schur (PC) < Standard (PC) < Standard < Schur in 12 of 12 cells; MI equal to 1.4e-12.
+In the figure files of the arXiv version (2602.12346) the curves of Fig. 4 give 1.97 to 2.67 (medians of the maps 2.45 to 2.56), and
+Fig. 8 gives 12.7 at 5 placements and 5.8 at 100.
+
+**SMSE.** All 16 mean values of the SMSE table above came out identical. C4 therefore fails again on the Mississippi stand-in. With the SMSE of
+Rasmussen and Williams (squared error divided by the variance of the test targets), computed from the same predictions, MI has the lowest
+mean on all four maps. We computed this after the result of C4 was known, so C4 stays "not met".
+
+Mean over 20, 40, 60, 80 and 100 placements, squared error divided by the variance of the targets (greedy selection):
+
+| Map | MI | A, released | B, released | D, released | random set, 20 draws | A, posterior | D, sign changed |
+|---|---|---|---|---|---|---|---|
+| Mississippi | 0.167 | 0.260 | 0.679 | 0.675 | 0.296 +- 0.045 | 0.167 | 0.146 |
+| Nantucket | 0.492 | 0.588 | 0.813 | 0.814 | 0.567 +- 0.067 | 0.521 | 0.413 |
+| Virgin Islands | 0.193 | 0.282 | 0.595 | 0.586 | 0.286 +- 0.090 | 0.208 | 0.125 |
+| Wrangell | 0.765 | 0.802 | 0.926 | 0.937 | 0.790 +- 0.028 | 0.756 | 0.763 |
+
+The last two columns are our own numpy versions: "A, posterior" minimises the trace of the covariance of all candidates given the
+measurements, and "D, sign changed" maximises log det(K(X, X) + noise), which for placements among the candidates is the same as minimising the
+log-determinant of that posterior covariance.
+
+**What we saw in the objectives**
+- `AOptimal` returns -tr K(X, X). With an RBF kernel this has the same value for every set (200 random sets of 20: no difference),
+  so greedy selection returned the first 100 candidates of the random list on all four maps, and gradient descent did not move any placement.
+- `BOptimal` and `DOptimal` with greedy selection put the first 20 placements in a part of the map with 18 to 22 % of its width and height.
+- `DifferentiableObjective._objective` returns the reward, and `optimize_model` minimises it. Schur-MI fell from its start value on all four
+  maps. With the loss negated it rose nearly to the value of lazy greedy (MI without the factor 1/2):
+
+| Map | Placements | Start | As released | Loss negated | Lazy greedy | Outside the map, released |
+|---|---|---|---|---|---|---|
+| Mississippi | 20 | 54.3 | 5.0 | 55.7 | 55.8 | 18 |
+| | 50 | 125.9 | 0.0 | 131.7 | 130.4 | 50 |
+| Nantucket | 20 | 36.4 | 3.3 | 40.5 | 40.7 | 17 |
+| | 50 | 92.9 | 4.3 | 98.0 | 98.8 | 47 |
+| Virgin Islands | 20 | 92.1 | 0.0 | 96.1 | 96.4 | 20 |
+| | 50 | 226.3 | 0.0 | 233.8 | 234.1 | 50 |
+| Wrangell | 20 | 32.7 | 13.9 | 52.0 | 53.8 | 1 |
+| | 50 | 92.4 | 15.7 | 127.4 | 131.6 | 20 |
+
+  These are values before the library moves the placements to the nearest candidates. One start per case.
+- I(A; V\A), the Standard-MI of the paper, was maximised with our own numpy greedy search. It selects the same locations as `SchurMI` for the
+  first 8 to 13 placements and 69 to 77 of the same 100. The value of I(A; V\A) reached by `SchurMI` is at most 0.3 % lower up to 40 placements, and 1.5 to 5.5 % lower at 100.
+- `--distance_budget` in `benchmarks/objectives.py` stops with `UnboundLocalError` (`fname += '_B'` instead of `self.fname`).
+
+`docker/check_objectives.py` repeats the checks of `DifferentiableObjective` and of A-, B- and D-optimality on a synthetic terrain (or on a given map) in less than 3 minutes.
+Not repeated here: the attentive kernel, plain greedy (C5), and the other 17 sizes.
